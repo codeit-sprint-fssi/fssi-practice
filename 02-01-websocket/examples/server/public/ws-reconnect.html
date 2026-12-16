@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>WebSocket 재접속</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>WebSocket 재접속 (지수 백오프)</h1>
+  <div class="card row">
+    <span class="status" id="status"><span class="dot"></span><span id="state">-</span></span>
+  </div>
+  <div class="card">
+    <ul class="log" id="log"></ul>
+  </div>
+</main>
+<script>
+  const BASE_DELAY_MS = 1000; // 첫 재시도는 1초 뒤
+  const MAX_DELAY_MS = 10000; // 아무리 늘어나도 10초를 넘기지 않아요.
+  let attempt = 0;
+
+  function log(text) {
+    const li = document.createElement("li");
+    li.textContent = `${new Date().toLocaleTimeString("ko-KR")} ${text}`;
+    document.querySelector("#log").prepend(li);
+  }
+
+  function setStatus(className, text) {
+    document.querySelector("#status").className = "status " + className;
+    document.querySelector("#state").textContent = text;
+  }
+
+  function connect() {
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    setStatus("connecting", attempt === 0 ? "연결 중" : `재연결 중 (${attempt}번째 시도)`);
+
+    ws.onopen = () => {
+      attempt = 0; // 연결에 성공하면 대기 시간을 처음으로 되돌려요.
+      setStatus("open", "연결됨");
+      log("연결됐어요.");
+    };
+
+    ws.onclose = (event) => {
+      // 순수 WebSocket은 끊기면 그대로 끝이에요. 다시 연결하는 코드는 직접 써야 해요.
+      attempt++;
+      const backoff = Math.min(BASE_DELAY_MS * 2 ** (attempt - 1), MAX_DELAY_MS);
+      const jitter = Math.random() * 0.3 * backoff; // 모두가 같은 순간에 몰리지 않게 조금씩 흩어요.
+      const delay = Math.round(backoff + jitter);
+      setStatus("closed", `끊김 · ${(delay / 1000).toFixed(1)}초 뒤 다시 시도`);
+      log(`끊겼어요(코드 ${event.code}). ${attempt}번째 재시도는 ${(delay / 1000).toFixed(1)}초 뒤에 해요.`);
+      setTimeout(connect, delay);
+    };
+  }
+
+  connect();
+</script>
+</body>
+</html>

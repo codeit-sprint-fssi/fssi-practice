@@ -1,0 +1,54 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { io, type Socket } from "socket.io-client";
+
+type ChatMessage = { id: number; author: string; text: string; sentAt: string };
+
+const SERVER_URL = "http://localhost:4000"; // examples/server의 socketio-chat 서버
+
+export default function LiveChatNoCleanup() {
+  const [lines, setLines] = useState<string[]>([]);
+  const [connected, setConnected] = useState(false);
+  const [text, setText] = useState("");
+  const socketRef = useRef<Socket | null>(null);
+
+  useEffect(() => {
+    // 1) 컴포넌트가 화면에 나타나면 연결해요.
+    const socket = io(SERVER_URL);
+    socketRef.current = socket;
+
+    // 2) 이벤트를 받을 리스너를 등록해요.
+    socket.on("connect", () => setConnected(true));
+    socket.on("disconnect", () => setConnected(false));
+    socket.on("system", (text: string) => setLines((prev) => [...prev, `📢 ${text}`]));
+    socket.on("chat:message", (message: ChatMessage) =>
+      setLines((prev) => [...prev, `${message.author}: ${message.text}`])
+    );
+
+    // ❌ cleanup 함수가 없어요. 개발 모드(Strict Mode)에서는 effect가 두 번 실행되니 어떻게 될까요?
+  }, []);
+
+  function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    socketRef.current?.emit("chat:send", { author: "React", text });
+    setText("");
+  }
+
+  return (
+    <section className="card">
+      <h1>cleanup이 없는 버전</h1>
+      <p className="muted">{connected ? "🟢 연결됨" : "🟠 연결 중"}</p>
+      <ul>
+        {lines.map((line, index) => (
+          <li key={index}>{line}</li>
+        ))}
+      </ul>
+      <form onSubmit={handleSubmit}>
+        <input value={text} onChange={(event) => setText(event.target.value)} placeholder="메시지" />
+        <button>보내기</button>
+      </form>
+    </section>
+  );
+}

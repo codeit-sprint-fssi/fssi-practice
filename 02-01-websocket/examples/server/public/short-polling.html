@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>짧은 폴링 채팅</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>짧은 폴링 채팅</h1>
+  <div class="card">
+    <p class="muted" id="info">아직 확인하지 않았어요.</p>
+    <ul class="messages" id="messages"></ul>
+  </div>
+  <form class="card row" id="form">
+    <input id="author" placeholder="이름" size="8" />
+    <input id="text" class="grow" placeholder="메시지를 입력하세요" autocomplete="off" />
+    <button>보내기</button>
+  </form>
+</main>
+<script>
+  const POLL_INTERVAL_MS = 3000; // 3초마다 새 메시지가 있는지 물어봐요.
+  let lastId = 0;
+  let requestCount = 0;
+
+  const list = document.querySelector("#messages");
+  const info = document.querySelector("#info");
+  document.querySelector("#author").value = "수강생" + Math.floor(Math.random() * 90 + 10);
+
+  function render(message) {
+    const li = document.createElement("li");
+    const time = new Date(message.sentAt).toLocaleTimeString("ko-KR");
+    li.innerHTML = `<span class="author"></span><span class="text"></span><time>${time}</time>`;
+    li.querySelector(".author").textContent = message.author;
+    li.querySelector(".text").textContent = message.text;
+    list.append(li);
+  }
+
+  async function poll() {
+    const res = await fetch(`/messages?after=${lastId}`);
+    const newMessages = await res.json();
+    requestCount++;
+    newMessages.forEach(render);
+    if (newMessages.length > 0) lastId = newMessages.at(-1).id;
+    info.textContent = `요청 ${requestCount}번 · 마지막 확인 ${new Date().toLocaleTimeString("ko-KR")} · 이번 응답 ${newMessages.length}개`;
+  }
+
+  poll();
+  setInterval(poll, POLL_INTERVAL_MS);
+
+  document.querySelector("#form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = document.querySelector("#text");
+    if (!input.value.trim()) return;
+    await fetch("/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ author: document.querySelector("#author").value, text: input.value }),
+    });
+    input.value = "";
+    // 내가 보낸 메시지도 다음 폴링 때 화면에 나타나요.
+  });
+</script>
+</body>
+</html>

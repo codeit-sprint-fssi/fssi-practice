@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>반별 채팅</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>반별 채팅 (Socket.io 룸)</h1>
+  <div class="card row">
+    <span class="status connecting" id="status"><span class="dot"></span><span id="state">연결 중</span></span>
+    <span class="muted" id="room">아직 반에 들어가지 않았어요.</span>
+  </div>
+  <form class="card row" id="join-form">
+    <input id="author" placeholder="이름" size="8" />
+    <select id="class">
+      <option value="frontend-1">프론트엔드 1반</option>
+      <option value="backend-1">백엔드 1반</option>
+    </select>
+    <button>입장</button>
+  </form>
+  <div class="card">
+    <ul class="messages" id="messages"></ul>
+  </div>
+  <form class="card row" id="form">
+    <input id="text" class="grow" placeholder="메시지를 입력하세요" autocomplete="off" />
+    <button>보내기</button>
+  </form>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const list = document.querySelector("#messages");
+  document.querySelector("#author").value = "수강생" + Math.floor(Math.random() * 90 + 10);
+  let joined = null; // 지금 들어가 있는 반 { classId, author }
+
+  function addMessage(className, text, author, sentAt) {
+    const li = document.createElement("li");
+    li.className = className;
+    li.innerHTML = author
+      ? `<span class="author"></span><span class="text"></span><time></time>`
+      : `<span class="text"></span>`;
+    if (author) {
+      li.querySelector(".author").textContent = author;
+      li.querySelector("time").textContent = new Date(sentAt).toLocaleTimeString("ko-KR");
+    }
+    li.querySelector(".text").textContent = text;
+    list.append(li);
+  }
+
+  function setStatus(className, text) {
+    document.querySelector("#status").className = "status " + className;
+    document.querySelector("#state").textContent = text;
+  }
+
+  const socket = io();
+
+  // connect는 처음 연결할 때와 재접속에 성공할 때마다 실행돼요.
+  socket.on("connect", () => {
+    setStatus("open", "연결됨");
+    // 재접속하면 서버에서는 새 연결이라 룸 정보가 없어요. 들어가 있던 반에 다시 입장해요.
+    if (joined) socket.emit("join", joined);
+  });
+
+  socket.on("disconnect", (reason) => {
+    // socket.active가 true면 Socket.io가 알아서 다시 연결하려는 중이에요.
+    setStatus(socket.active ? "connecting" : "closed", socket.active ? "재연결 중" : `연결 끊김 (${reason})`);
+  });
+
+  // 재접속 시도는 socket이 아니라 그 아래의 Manager(socket.io)에서 알려 줘요.
+  socket.io.on("reconnect_attempt", (attempt) => setStatus("connecting", `재연결 중 (${attempt}번째 시도)`));
+
+  socket.on("system", (text) => addMessage("system", text));
+  socket.on("chat:message", (message) => addMessage("", message.text, message.author, message.sentAt));
+
+  document.querySelector("#join-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const select = document.querySelector("#class");
+    joined = { classId: select.value, author: document.querySelector("#author").value };
+    socket.emit("join", joined);
+    document.querySelector("#room").textContent = `${select.selectedOptions[0].textContent}에 있어요.`;
+    list.innerHTML = "";
+  });
+
+  document.querySelector("#form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = document.querySelector("#text");
+    if (!input.value.trim()) return;
+    socket.emit("chat:send", { text: input.value });
+    input.value = "";
+  });
+</script>
+</body>
+</html>

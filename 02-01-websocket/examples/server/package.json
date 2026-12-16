@@ -1,0 +1,28 @@
+{
+  "name": "websocket-lecture-examples",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "short-polling": "tsx watch src/short-polling.ts",
+    "long-polling": "tsx watch src/long-polling.ts",
+    "ws-chat": "tsx watch src/ws-chat.ts",
+    "ws-heartbeat": "tsx watch src/ws-heartbeat.ts",
+    "silent-client": "tsx src/silent-client.ts",
+    "socketio-chat": "tsx watch src/socketio-chat.ts",
+    "socketio-rooms": "tsx watch src/socketio-rooms.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.2",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

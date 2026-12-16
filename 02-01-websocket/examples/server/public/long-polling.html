@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>롱 폴링 채팅</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>롱 폴링 채팅</h1>
+  <div class="card">
+    <p class="muted" id="info">아직 확인하지 않았어요.</p>
+    <ul class="messages" id="messages"></ul>
+  </div>
+  <form class="card row" id="form">
+    <input id="author" placeholder="이름" size="8" />
+    <input id="text" class="grow" placeholder="메시지를 입력하세요" autocomplete="off" />
+    <button>보내기</button>
+  </form>
+</main>
+<script>
+  let lastId = 0;
+  let requestCount = 0;
+
+  const list = document.querySelector("#messages");
+  const info = document.querySelector("#info");
+  document.querySelector("#author").value = "수강생" + Math.floor(Math.random() * 90 + 10);
+
+  function render(message) {
+    const li = document.createElement("li");
+    const time = new Date(message.sentAt).toLocaleTimeString("ko-KR");
+    li.innerHTML = `<span class="author"></span><span class="text"></span><time>${time}</time>`;
+    li.querySelector(".author").textContent = message.author;
+    li.querySelector(".text").textContent = message.text;
+    list.append(li);
+  }
+
+  // 응답이 오면 바로 다음 요청을 보내요. 서버는 새 메시지가 생길 때까지 응답을 미뤄요.
+  async function longPoll() {
+    while (true) {
+      const startedAt = Date.now();
+      info.textContent = `요청 ${requestCount + 1}번째: 서버의 응답을 기다리는 중…`;
+      try {
+        const res = await fetch(`/messages?after=${lastId}`);
+        const newMessages = await res.json();
+        requestCount++;
+        newMessages.forEach(render);
+        if (newMessages.length > 0) lastId = newMessages.at(-1).id;
+        const waited = ((Date.now() - startedAt) / 1000).toFixed(1);
+        console.log(`응답 도착: ${waited}초 기다림, 새 메시지 ${newMessages.length}개`);
+      } catch {
+        // 서버가 꺼져 있으면 잠깐 쉬었다가 다시 시도해요.
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+    }
+  }
+
+  longPoll();
+
+  document.querySelector("#form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = document.querySelector("#text");
+    if (!input.value.trim()) return;
+    await fetch("/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ author: document.querySelector("#author").value, text: input.value }),
+    });
+    input.value = "";
+    // 서버가 기다리던 요청에 바로 응답하므로 내 메시지도 곧 나타나요.
+  });
+</script>
+</body>
+</html>
