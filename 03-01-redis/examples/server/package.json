@@ -1,0 +1,43 @@
+{
+  "name": "redis-lecture-examples",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "prisma generate",
+    "db:setup": "prisma migrate deploy && prisma db seed",
+    "typecheck": "tsc --noEmit",
+    "basics": "tsx src/redis-basics.ts",
+    "dashboard": "tsx watch src/dashboard-server.ts",
+    "dashboard:ttl": "tsx watch src/dashboard-server.ts --ttl",
+    "dashboard:invalidate": "tsx watch src/dashboard-server.ts --invalidate",
+    "dashboard:no-cache": "tsx watch src/dashboard-server.ts --no-cache",
+    "session:memory:a": "tsx watch src/session-server.ts --port=4001 --store=memory",
+    "session:memory:b": "tsx watch src/session-server.ts --port=4002 --store=memory",
+    "session:redis:a": "tsx watch src/session-server.ts --port=4001 --store=redis",
+    "session:redis:b": "tsx watch src/session-server.ts --port=4002 --store=redis",
+    "session:lb": "tsx src/session-lb.ts",
+    "race": "tsx src/race-demo.ts",
+    "stampede": "tsx src/stampede-demo.ts",
+    "incr": "tsx src/incr-demo.ts",
+    "memory-full": "tsx src/memory-full-demo.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "connect-redis": "^11.0.0",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "pg": "^8.23.1",
+    "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

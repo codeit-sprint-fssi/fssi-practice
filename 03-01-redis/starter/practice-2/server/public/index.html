@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>반 대시보드 · 실습 2</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>부트캠프 반 대시보드</h1>
+    <p>Redis 실습 2 · 반 대시보드에 캐시 적용하기</p>
+  </header>
+  <main>
+    <div class="card">
+      <h2>🛠 개발 도구</h2>
+      <div class="metrics">
+        <div class="metric"><div class="label">마지막 응답 시간 (서버)</div><div class="value" id="m-time">-</div></div>
+        <div class="metric"><div class="label">캐시 (X-Cache)</div><div class="value" id="m-cache">-</div></div>
+        <div class="metric"><div class="label">Redis</div><div class="value" id="m-redis">-</div></div>
+        <div class="metric"><div class="label">DB에서 대시보드 계산 횟수</div><div class="value" id="m-db">-</div></div>
+      </div>
+      <p class="muted" style="margin: 12px 0 6px">요청 기록</p>
+      <ol class="log" id="log"></ol>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label for="slug">반</label>
+        <select id="slug">
+          <option value="frontend-1">프론트엔드 1반 (frontend-1)</option>
+          <option value="backend-1">백엔드 1반 (backend-1)</option>
+          <option value="ai-30">AI 30반 (ai-30)</option>
+        </select>
+        <button id="load">대시보드 불러오기</button>
+        <span class="muted">계산한 시각: <b id="generated">-</b></span>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>📝 과제 제출</h2>
+        <div class="row">
+          <select id="sub-student"></select>
+          <select id="sub-assignment"></select>
+          <button id="submit">제출하기</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>👤 프로필 수정</h2>
+        <div class="row">
+          <select id="pf-student"></select>
+          <button id="pf-load" class="secondary">불러오기</button>
+        </div>
+        <div class="row" style="margin-top: 8px">
+          <input id="pf-name" placeholder="이름" style="width: 110px" />
+          <input id="pf-bio" placeholder="자기소개" style="flex: 1" />
+          <button id="pf-save">저장</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>과제별 제출 현황</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>과제</th><th>제출 수</th><th>평균 점수</th></tr></thead>
+          <tbody id="assignments"></tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h2>수강생별 제출 현황</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>이름</th><th>제출 수</th><th>마지막 제출</th></tr></thead>
+          <tbody id="students"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const now = () => new Date().toLocaleTimeString("ko-KR");
+    const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-");
+
+    function log(text, isError = false) {
+      const li = document.createElement("li");
+      li.textContent = `${now()}  ${text}`;
+      if (isError) li.className = "error";
+      $("log").prepend(li);
+    }
+
+    // API를 부르고, 응답 헤더(X-Cache, X-Response-Time)를 개발 도구에 보여 줘요.
+    async function api(method, path, body) {
+      const res = await fetch(path, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      const cache = res.headers.get("X-Cache") ?? "-";
+      const time = res.headers.get("X-Response-Time");
+      if (time) $("m-time").textContent = time;
+      if (cache !== "-") $("m-cache").innerHTML = `<span class="badge ${cache}">${cache}</span>`;
+      log(`${method} ${path} → ${res.status} ${cache}${time ? " " + time : ""}`, !res.ok);
+      if (!res.ok) throw new Error(data.error ?? res.statusText);
+      return data;
+    }
+
+    async function loadDashboard() {
+      $("load").disabled = true;
+      try {
+        const d = await api("GET", `/api/classes/${$("slug").value}/dashboard`);
+        $("generated").textContent = new Date(d.generatedAt).toLocaleTimeString("ko-KR");
+        $("assignments").innerHTML = d.assignments
+          .map((a) => `<tr><td>${a.title}</td><td>${a.submittedCount}</td><td>${a.averageScore ?? "-"}</td></tr>`)
+          .join("");
+        $("students").innerHTML = d.students
+          .map((s) => `<tr><td>${s.name}</td><td>${s.submissionCount}</td><td>${fmtDate(s.lastSubmittedAt)}</td></tr>`)
+          .join("");
+        const studentOptions = d.students.map((s) => `<option value="${s.id}">${s.name} (#${s.id})</option>`).join("");
+        const keepSub = $("sub-student").value, keepPf = $("pf-student").value;
+        $("sub-student").innerHTML = studentOptions;
+        $("pf-student").innerHTML = studentOptions;
+        if (keepSub) $("sub-student").value = keepSub;
+        if (keepPf) $("pf-student").value = keepPf;
+        const keepA = $("sub-assignment").value;
+        $("sub-assignment").innerHTML = d.assignments.map((a) => `<option value="${a.id}">${a.title}</option>`).join("");
+        if (keepA) $("sub-assignment").value = keepA;
+      } catch {
+        // 오류는 요청 기록에 남겨요.
+      } finally {
+        $("load").disabled = false;
+      }
+    }
+
+    async function submit() {
+      try {
+        await api("POST", "/api/submissions", { studentId: Number($("sub-student").value), assignmentId: Number($("sub-assignment").value) });
+      } catch {}
+    }
+
+    async function loadProfile() {
+      try {
+        const p = await api("GET", `/api/students/${$("pf-student").value}`);
+        $("pf-name").value = p.name;
+        $("pf-bio").value = p.bio;
+      } catch {}
+    }
+
+    async function saveProfile() {
+      try {
+        await api("PUT", `/api/students/${$("pf-student").value}`, { name: $("pf-name").value, bio: $("pf-bio").value });
+      } catch {}
+    }
+
+    async function refreshStats() {
+      try {
+        const s = await (await fetch("/dev/stats")).json();
+        $("m-redis").innerHTML = s.redis === "connected" ? "🟢 연결됨" : "🔴 끊김";
+        $("m-db").textContent = `${s.dbComputations}번`;
+      } catch {
+        $("m-redis").textContent = "서버 꺼짐";
+      }
+    }
+
+    $("load").addEventListener("click", loadDashboard);
+    $("slug").addEventListener("change", () => {
+      $("sub-student").innerHTML = $("pf-student").innerHTML = $("sub-assignment").innerHTML = "";
+      loadDashboard();
+    });
+    $("submit").addEventListener("click", submit);
+    $("pf-load").addEventListener("click", loadProfile);
+    $("pf-save").addEventListener("click", saveProfile);
+    refreshStats();
+    setInterval(refreshStats, 1000);
+  </script>
+</body>
+</html>

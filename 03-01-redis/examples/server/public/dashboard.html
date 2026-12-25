@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>반 대시보드</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>반 대시보드</h1>
+    <p>[4]·[5] 강의 예제 · 응답 시간과 캐시 히트(HIT)·미스(MISS)를 확인해요</p>
+  </header>
+  <main>
+    <div class="card">
+      <div class="row">
+        <label for="slug">반</label>
+        <select id="slug">
+          <option value="frontend-1">프론트엔드 1반 (frontend-1)</option>
+          <option value="backend-1">백엔드 1반 (backend-1)</option>
+          <option value="ai-30">AI 30반 (ai-30)</option>
+        </select>
+        <button id="load">불러오기</button>
+        <button id="submit" class="secondary" disabled>제출 예시 보내기</button>
+        <span id="submit-desc" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="metrics">
+        <div class="metric"><div class="label">응답 시간 (서버)</div><div class="value" id="m-time">-</div></div>
+        <div class="metric"><div class="label">캐시 (X-Cache)</div><div class="value" id="m-cache">-</div></div>
+        <div class="metric"><div class="label">계산한 시각 (generatedAt)</div><div class="value" id="m-generated">-</div></div>
+        <div class="metric"><div class="label">수강생 수</div><div class="value" id="m-students">-</div></div>
+      </div>
+      <p class="muted" style="margin: 12px 0 6px">요청 기록</p>
+      <ol class="log" id="log"></ol>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>과제별 제출 현황</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>과제</th><th>제출 수</th><th>평균 점수</th></tr></thead>
+          <tbody id="assignments"></tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h2>수강생별 제출 현황</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>이름</th><th>제출 수</th><th>마지막 제출</th></tr></thead>
+          <tbody id="students"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmtTime = (iso) => (iso ? new Date(iso).toLocaleTimeString("ko-KR") : "-");
+    const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-");
+    let current = null;
+
+    async function load() {
+      const slug = $("slug").value;
+      $("load").disabled = true;
+      try {
+        const res = await fetch(`/api/classes/${slug}/dashboard`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? res.statusText);
+        const cache = res.headers.get("X-Cache") ?? "-";
+        const time = res.headers.get("X-Response-Time") ?? "-";
+        current = data;
+
+        $("m-time").textContent = time;
+        $("m-cache").innerHTML = `<span class="badge ${cache}">${cache}</span>`;
+        $("m-generated").textContent = fmtTime(data.generatedAt);
+        $("m-students").textContent = `${data.studentCount}명`;
+        const li = document.createElement("li");
+        li.textContent = `${new Date().toLocaleTimeString("ko-KR")}  ${slug}  ${cache}  ${time}`;
+        $("log").prepend(li);
+
+        $("assignments").innerHTML = data.assignments
+          .map((a) => `<tr><td>${a.title}</td><td>${a.submittedCount}</td><td>${a.averageScore ?? "-"}</td></tr>`)
+          .join("");
+        $("students").innerHTML = data.students
+          .map((s) => `<tr><td>${s.name}</td><td>${s.submissionCount}</td><td>${fmtDate(s.lastSubmittedAt)}</td></tr>`)
+          .join("");
+
+        const s = data.students[0];
+        const a = data.assignments[0];
+        $("submit-desc").textContent = `${s.name} 수강생이 "${a.title}" 제출`;
+        $("submit").disabled = false;
+      } catch (err) {
+        const li = document.createElement("li");
+        li.className = "error";
+        li.textContent = `${new Date().toLocaleTimeString("ko-KR")}  오류: ${err.message}`;
+        $("log").prepend(li);
+      } finally {
+        $("load").disabled = false;
+      }
+    }
+
+    async function submitExample() {
+      if (!current) return;
+      const res = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: current.students[0].id, assignmentId: current.assignments[0].id }),
+      });
+      const li = document.createElement("li");
+      li.textContent = `${new Date().toLocaleTimeString("ko-KR")}  제출 ${res.ok ? "완료" : "실패"} (${res.status})`;
+      $("log").prepend(li);
+    }
+
+    $("load").addEventListener("click", load);
+    $("submit").addEventListener("click", submitExample);
+    $("slug").addEventListener("change", load);
+  </script>
+</body>
+</html>

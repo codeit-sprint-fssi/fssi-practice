@@ -1,0 +1,58 @@
+// 부트캠프 앱 데이터베이스 스키마
+// [03-02: 데이터베이스 성능 최적화] 단원도 같은 스키마를 써요.
+// 외래 키 열(class_id, student_id, assignment_id)에 일부러 인덱스를 만들지 않았어요. (03-02에서 다뤄요)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Class {
+  id          Int          @id @default(autoincrement())
+  slug        String       @unique // 예: frontend-1
+  name        String // 예: 프론트엔드 1반
+  students    Student[]
+  assignments Assignment[]
+
+  @@map("classes")
+}
+
+model Student {
+  id          Int          @id @default(autoincrement())
+  name        String
+  email       String       @unique
+  bio         String       @default("")
+  classId     Int          @map("class_id")
+  class       Class        @relation(fields: [classId], references: [id])
+  submissions Submission[]
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  @@map("students")
+}
+
+model Assignment {
+  id          Int          @id @default(autoincrement())
+  title       String
+  dueAt       DateTime     @map("due_at")
+  classId     Int          @map("class_id")
+  class       Class        @relation(fields: [classId], references: [id])
+  submissions Submission[]
+
+  @@map("assignments")
+}
+
+model Submission {
+  id           Int        @id @default(autoincrement())
+  assignmentId Int        @map("assignment_id")
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  studentId    Int        @map("student_id")
+  student      Student    @relation(fields: [studentId], references: [id])
+  score        Int? // 채점 전이면 null
+  submittedAt  DateTime   @default(now()) @map("submitted_at")
+
+  @@map("submissions")
+}
