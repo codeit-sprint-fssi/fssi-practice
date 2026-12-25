@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>SSE 재접속</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>SSE 재접속과 이어받기</h1>
+  <div class="card row">
+    <span class="status connecting" id="status"><span class="dot"></span><span id="status-text">연결 중</span></span>
+    <span class="muted" id="ready-state">readyState: 0</span>
+    <span class="muted">마지막으로 받은 id: <code id="last-id">없음</code></span>
+  </div>
+  <div class="card">
+    <h2>🛠 시연 도구</h2>
+    <div class="row">
+      <button id="send">예시 공지 보내기</button>
+      <button class="danger" id="drop">모든 연결 끊기 (10초 뒤 재접속)</button>
+      <button class="secondary" id="refuse">재접속 거부(204) 켜기</button>
+    </div>
+    <p class="row">
+      <label><input type="checkbox" id="close-on-error" /> onerror에서 close() 부르기 (잘못된 예)</label>
+      <label><input type="checkbox" id="resume-after-reload" /> 새로고침해도 이어받기 (마지막 id를 저장해 두기)</label>
+    </p>
+  </div>
+  <div class="card">
+    <h2>받은 공지</h2>
+    <ul class="messages" id="notices"></ul>
+  </div>
+  <div class="card">
+    <h2>연결 기록</h2>
+    <ul class="log" id="log"></ul>
+  </div>
+</main>
+<script>
+  const SAMPLES = ["오늘 오후 3시에 현직자 특강이 있어요.", "점심시간이 12시 30분으로 바뀌었어요.", "주간 회고 설문을 오늘 6시까지 제출해 주세요."];
+  let sampleIndex = 0;
+  let refuse = false;
+
+  const $ = (selector) => document.querySelector(selector);
+  const closeOnError = $("#close-on-error");
+  const resumeAfterReload = $("#resume-after-reload");
+  resumeAfterReload.checked = localStorage.getItem("resumeAfterReload") === "on";
+
+  function log(text) {
+    const li = document.createElement("li");
+    li.textContent = `${new Date().toLocaleTimeString("ko-KR")}  ${text}`;
+    $("#log").prepend(li);
+  }
+
+  // "새로고침해도 이어받기"를 켰으면, 저장해 둔 마지막 id를 쿼리스트링으로 붙여서 연결해요.
+  const savedId = localStorage.getItem("lastEventId");
+  const url = resumeAfterReload.checked && savedId ? `/events?lastEventId=${savedId}` : "/events";
+  const es = new EventSource(url);
+  window.es = es;
+  log(`new EventSource("${url}")`);
+
+  const LABELS = { 0: ["reconnecting", "연결 중 / 재연결 중"], 1: ["open", "연결됨"], 2: ["closed", "닫힘 (재접속 안 함)"] };
+  function showState() {
+    const [className, label] = LABELS[es.readyState];
+    $("#status").className = `status ${className}`;
+    $("#status-text").textContent = label;
+    $("#ready-state").textContent = `readyState: ${es.readyState}`;
+  }
+
+  es.onopen = () => {
+    showState();
+    log("onopen → readyState 1");
+  };
+  es.onerror = () => {
+    log(`onerror → readyState ${es.readyState}`);
+    if (closeOnError.checked) {
+      es.close(); // 이렇게 하면 브라우저의 자동 재접속을 스스로 막아요.
+      log("close() 호출 → 더 이상 재접속하지 않아요");
+    }
+    showState();
+  };
+
+  es.addEventListener("notice", (event) => {
+    const notice = JSON.parse(event.data);
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="tag"></span><span class="text"></span><time></time>`;
+    li.querySelector(".tag").textContent = `#${notice.id}`;
+    li.querySelector(".text").textContent = notice.message;
+    li.querySelector("time").textContent = new Date(notice.createdAt).toLocaleTimeString("ko-KR");
+    $("#notices").prepend(li);
+    $("#last-id").textContent = event.lastEventId;
+    localStorage.setItem("lastEventId", event.lastEventId);
+  });
+
+  $("#send").addEventListener("click", async () => {
+    await fetch("/notices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: SAMPLES[sampleIndex++ % SAMPLES.length] }),
+    });
+  });
+  $("#drop").addEventListener("click", async () => {
+    const res = await fetch("/dev/drop-connections", { method: "POST" });
+    const { dropped } = await res.json();
+    log(`[시연] 연결 ${dropped}개를 서버에서 끊음. 10초 안에 공지를 보내 보세요.`);
+  });
+  $("#refuse").addEventListener("click", async () => {
+    refuse = !refuse;
+    await fetch("/dev/refuse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ on: refuse }),
+    });
+    $("#refuse").textContent = refuse ? "재접속 거부(204) 끄기" : "재접속 거부(204) 켜기";
+    log(`[시연] 재접속 거부 모드 ${refuse ? "켬" : "끔"}`);
+  });
+  resumeAfterReload.addEventListener("change", () => {
+    localStorage.setItem("resumeAfterReload", resumeAfterReload.checked ? "on" : "off");
+  });
+</script>
+</body>
+</html>

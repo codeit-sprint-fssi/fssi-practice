@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>SSE 시계</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>SSE 시계</h1>
+  <div class="card row">
+    <span class="status connecting" id="status"><span class="dot"></span><span id="status-text">연결 중</span></span>
+    <span class="muted" id="ready-state">readyState: 0</span>
+    <span style="flex: 1"></span>
+    <button class="secondary" id="close">연결 닫기</button>
+  </div>
+  <div class="card">
+    <h2>onmessage로 받은 이벤트 (이름 없는 이벤트)</h2>
+    <ul class="messages" id="messages"></ul>
+  </div>
+  <div class="card">
+    <h2>addEventListener("alarm")으로 받은 이벤트</h2>
+    <ul class="messages" id="alarms"></ul>
+  </div>
+</main>
+<script>
+  // 이 페이지를 연 서버(localhost:4000)의 /time 으로 연결해요.
+  // Console에서도 쓸 수 있게 전역 변수 es에 넣어 둬요.
+  const es = new EventSource("/time");
+  window.es = es;
+
+  const statusEl = document.querySelector("#status");
+  const statusText = document.querySelector("#status-text");
+  const readyStateEl = document.querySelector("#ready-state");
+  const LABELS = { 0: ["connecting", "연결 중"], 1: ["open", "연결됨"], 2: ["closed", "닫힘"] };
+
+  function showState() {
+    const [className, label] = LABELS[es.readyState];
+    statusEl.className = `status ${className}`;
+    statusText.textContent = label;
+    readyStateEl.textContent = `readyState: ${es.readyState}`;
+  }
+
+  function add(listId, text, className = "") {
+    const li = document.createElement("li");
+    li.className = className;
+    li.textContent = text;
+    document.querySelector(listId).prepend(li);
+  }
+
+  es.onopen = () => showState();
+  es.onerror = () => showState();
+
+  // 이름이 없는(event: 줄이 없는) 이벤트는 onmessage로 와요.
+  es.onmessage = (event) => {
+    add("#messages", `id ${event.lastEventId} → ${event.data}`);
+  };
+
+  // event: alarm 처럼 이름이 붙은 이벤트는 그 이름으로 받아야 해요.
+  es.addEventListener("alarm", (event) => {
+    const alarm = JSON.parse(event.data);
+    add("#alarms", `🔔 ${alarm.text}`, "alarm");
+  });
+
+  document.querySelector("#close").addEventListener("click", () => {
+    es.close();
+    showState();
+  });
+</script>
+</body>
+</html>

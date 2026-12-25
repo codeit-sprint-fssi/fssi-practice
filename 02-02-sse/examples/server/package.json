@@ -1,0 +1,30 @@
+{
+  "name": "sse-lecture-examples",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "clock": "tsx watch src/clock.ts",
+    "notice": "tsx watch src/notice-server.ts",
+    "reconnect": "tsx watch src/reconnect.ts",
+    "reconnect:no-resume": "tsx watch src/reconnect.ts --no-resume",
+    "heartbeat": "tsx watch src/heartbeat.ts",
+    "channels": "tsx watch src/channels.ts",
+    "buffering": "tsx watch src/buffering.ts",
+    "buffering:fixed": "tsx watch src/buffering.ts --flush",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "cors": "^2.8.6",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/compression": "^1.8.1",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

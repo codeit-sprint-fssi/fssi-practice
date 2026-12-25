@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>SSE 하트비트</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>SSE 하트비트</h1>
+  <div class="card row">
+    <span class="status connecting" id="status"><span class="dot"></span><span id="status-text">연결 중</span></span>
+    <span class="muted">마지막으로 받은 것: <code id="last-seen">없음</code></span>
+    <span class="muted">받은 ping: <code id="ping-count">0</code>개</span>
+  </div>
+  <div class="card">
+    <h2>🛠 시연 도구</h2>
+    <div class="row">
+      <button id="send">예시 공지 보내기</button>
+      <button class="danger" id="silent">응답 멈추기 (연결은 유지)</button>
+    </div>
+    <p class="row">
+      <label><input type="checkbox" id="watch" /> 브라우저에서 끊김 감지 (ping 이벤트 + 12초 타임아웃)</label>
+    </p>
+  </div>
+  <div class="card">
+    <h2>받은 공지</h2>
+    <ul class="messages" id="notices"></ul>
+  </div>
+  <div class="card">
+    <h2>연결 기록</h2>
+    <ul class="log" id="log"></ul>
+  </div>
+</main>
+<script>
+  const TIMEOUT_MS = 12_000; // 서버 ping 간격(5초)의 두 배보다 넉넉하게 잡아요.
+  const SAMPLES = ["오늘 오후 3시에 현직자 특강이 있어요.", "점심시간이 12시 30분으로 바뀌었어요.", "주간 회고 설문을 오늘 6시까지 제출해 주세요."];
+  let sampleIndex = 0;
+
+  const $ = (selector) => document.querySelector(selector);
+  const watch = $("#watch");
+  watch.checked = localStorage.getItem("watchHeartbeat") === "on";
+  watch.addEventListener("change", () => {
+    localStorage.setItem("watchHeartbeat", watch.checked ? "on" : "off");
+    location.reload();
+  });
+
+  let es = null;
+  let watchdog = null;
+  let lastEventId = null;
+  let pingCount = 0;
+
+  function log(text) {
+    const li = document.createElement("li");
+    li.textContent = `${new Date().toLocaleTimeString("ko-KR")}  ${text}`;
+    $("#log").prepend(li);
+  }
+
+  const LABELS = { 0: ["reconnecting", "연결 중 / 재연결 중"], 1: ["open", "연결됨"], 2: ["closed", "닫힘"] };
+  function showState() {
+    const [className, label] = LABELS[es.readyState];
+    $("#status").className = `status ${className}`;
+    $("#status-text").textContent = label;
+  }
+
+  function seen(what) {
+    $("#last-seen").textContent = `${what} (${new Date().toLocaleTimeString("ko-KR")})`;
+    resetWatchdog();
+  }
+
+  // 무엇이든 받을 때마다 타이머를 다시 맞춰요. TIMEOUT_MS 동안 아무것도 오지 않으면 끊긴 것으로 봐요.
+  function resetWatchdog() {
+    if (!watch.checked) return;
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => {
+      log(`${TIMEOUT_MS / 1000}초 동안 아무것도 받지 못함 → 연결을 닫고 새로 연결`);
+      es.close();
+      connect();
+    }, TIMEOUT_MS);
+  }
+
+  function connect() {
+    // 새로 연결하면 Last-Event-ID 헤더가 붙지 않아서, 마지막 id를 쿼리스트링으로 직접 넘겨요.
+    const params = new URLSearchParams();
+    if (watch.checked) params.set("heartbeat", "event");
+    if (lastEventId) params.set("lastEventId", lastEventId);
+    const url = params.size > 0 ? `/events?${params}` : "/events";
+    es = new EventSource(url);
+    window.es = es;
+    log(`new EventSource("${url}")`);
+
+    es.onopen = () => {
+      showState();
+      log("onopen");
+      resetWatchdog();
+    };
+    es.onerror = () => {
+      showState();
+      log(`onerror → readyState ${es.readyState}`);
+    };
+    es.addEventListener("ping", () => {
+      $("#ping-count").textContent = ++pingCount;
+      seen("ping");
+    });
+    es.addEventListener("notice", (event) => {
+      const notice = JSON.parse(event.data);
+      lastEventId = event.lastEventId;
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="tag"></span><span class="text"></span><time></time>`;
+      li.querySelector(".tag").textContent = `#${notice.id}`;
+      li.querySelector(".text").textContent = notice.message;
+      li.querySelector("time").textContent = new Date(notice.createdAt).toLocaleTimeString("ko-KR");
+      $("#notices").prepend(li);
+      seen(`공지 #${notice.id}`);
+    });
+  }
+
+  connect();
+
+  $("#send").addEventListener("click", async () => {
+    await fetch("/notices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: SAMPLES[sampleIndex++ % SAMPLES.length] }),
+    });
+  });
+  $("#silent").addEventListener("click", async () => {
+    const res = await fetch("/dev/go-silent", { method: "POST" });
+    const { silenced } = await res.json();
+    log(`[시연] 서버가 연결 ${silenced}개에 아무것도 보내지 않아요. (연결은 열려 있어요)`);
+  });
+</script>
+</body>
+</html>

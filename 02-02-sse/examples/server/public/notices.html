@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>실시간 공지</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>📢 실시간 공지</h1>
+  <form class="card row" id="form">
+    <strong>관리자</strong>
+    <input id="message" class="grow" placeholder="수강생에게 보낼 공지를 입력하세요" autocomplete="off" />
+    <button>공지 보내기</button>
+  </form>
+  <div class="card">
+    <div class="row" style="margin-bottom: 8px">
+      <strong>수강생 화면</strong>
+      <span class="status connecting" id="status"><span class="dot"></span><span id="status-text">연결 중</span></span>
+    </div>
+    <ul class="messages" id="notices"></ul>
+  </div>
+</main>
+<script>
+  // GET /events 로 SSE 연결을 열고, 서버가 보내는 notice 이벤트를 받아요.
+  const es = new EventSource("/events");
+  window.es = es;
+
+  const statusEl = document.querySelector("#status");
+  const statusText = document.querySelector("#status-text");
+  const LABELS = { 0: ["connecting", "연결 중"], 1: ["open", "연결됨"], 2: ["closed", "닫힘"] };
+  function showState() {
+    const [className, label] = LABELS[es.readyState];
+    statusEl.className = `status ${className}`;
+    statusText.textContent = label;
+  }
+  es.onopen = showState;
+  es.onerror = showState;
+
+  es.addEventListener("notice", (event) => {
+    const notice = JSON.parse(event.data);
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="tag"></span><span class="text"></span><time></time>`;
+    li.querySelector(".tag").textContent = `#${notice.id}`;
+    li.querySelector(".text").textContent = notice.message;
+    li.querySelector("time").textContent = new Date(notice.createdAt).toLocaleTimeString("ko-KR");
+    document.querySelector("#notices").prepend(li);
+  });
+
+  // 공지는 평범한 POST 요청으로 보내요. SSE 연결과는 다른 요청이에요.
+  document.querySelector("#form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = document.querySelector("#message");
+    if (!input.value.trim()) return;
+    await fetch("/notices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: input.value }),
+    });
+    input.value = "";
+  });
+</script>
+</body>
+</html>

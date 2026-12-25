@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>반별 공지와 개인 알림</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>반별 공지와 개인 알림</h1>
+  <p class="muted">이 화면은 <code>localhost:4100</code>, API 서버는 <code>localhost:4000</code>입니다. 출처가 다릅니다.</p>
+
+  <div class="card">
+    <h2>1. 로그인 (쿠키 받기)</h2>
+    <div class="row" id="students"></div>
+    <p class="muted" id="who">아직 로그인하지 않았어요.</p>
+  </div>
+
+  <div class="card">
+    <h2>2. SSE 연결</h2>
+    <div class="row">
+      <label><input type="checkbox" id="with-credentials" checked /> withCredentials: true</label>
+      <button id="connect">연결</button>
+      <button class="secondary" id="disconnect">연결 닫기</button>
+      <span class="status closed" id="status"><span class="dot"></span><span id="status-text">연결 안 함</span></span>
+    </div>
+    <ul class="messages" id="events" style="margin-top: 12px"></ul>
+  </div>
+
+  <div class="card">
+    <h2>3. 관리자: 골라 보내기</h2>
+    <form class="row" id="send-form">
+      <select id="target">
+        <option value="all">전체</option>
+        <option value="class:frontend-1">프론트엔드 1반</option>
+        <option value="class:backend-1">백엔드 1반</option>
+        <option value="student:s1">김하늘에게만</option>
+        <option value="student:s2">이도윤에게만</option>
+        <option value="student:s3">박서연에게만</option>
+        <option value="student:s4">최민준에게만</option>
+      </select>
+      <input id="message" class="grow" placeholder="보낼 내용" autocomplete="off" />
+      <button>보내기</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>🛠 시연 도구</h2>
+    <div class="row">
+      <button class="secondary" id="stats">서버 연결 색인 보기</button>
+      <label><input type="checkbox" id="cors-credentials" checked /> 서버 CORS에서 credentials 허용</label>
+    </div>
+    <ul class="log" id="log" style="margin-top: 8px"></ul>
+  </div>
+</main>
+<script>
+  const API_URL = "http://localhost:4000";
+  const STUDENTS = [
+    { id: "s1", name: "김하늘", classId: "frontend-1" },
+    { id: "s2", name: "이도윤", classId: "frontend-1" },
+    { id: "s3", name: "박서연", classId: "backend-1" },
+    { id: "s4", name: "최민준", classId: "backend-1" },
+  ];
+  const CLASS_NAMES = { "frontend-1": "프론트엔드 1반", "backend-1": "백엔드 1반" };
+
+  const $ = (selector) => document.querySelector(selector);
+  let es = null;
+
+  function log(text) {
+    const li = document.createElement("li");
+    li.textContent = `${new Date().toLocaleTimeString("ko-KR")}  ${text}`;
+    $("#log").prepend(li);
+  }
+
+  // 1. 로그인: fetch에 credentials: "include"를 줘야 다른 출처의 응답이 보낸 쿠키를 저장해요.
+  for (const student of STUDENTS) {
+    const button = document.createElement("button");
+    button.className = "secondary";
+    button.textContent = `${student.name} (${CLASS_NAMES[student.classId]})`;
+    button.addEventListener("click", async () => {
+      const res = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: student.id }),
+        credentials: "include",
+      });
+      $("#who").textContent = res.ok ? `${student.name}(으)로 로그인했어요. 쿠키 studentId=${student.id}` : "로그인 실패";
+      log(`POST /login → ${res.status}`);
+    });
+    $("#students").append(button);
+  }
+
+  // 2. SSE 연결
+  const LABELS = { 0: ["reconnecting", "연결 중"], 1: ["open", "연결됨"], 2: ["closed", "닫힘"] };
+  function showState() {
+    const [className, label] = LABELS[es.readyState];
+    $("#status").className = `status ${className}`;
+    $("#status-text").textContent = label;
+  }
+
+  function render(kind, event) {
+    const item = JSON.parse(event.data);
+    const tag =
+      item.target.scope === "all" ? "전체" : item.target.scope === "class" ? CLASS_NAMES[item.target.classId] : "나에게";
+    const li = document.createElement("li");
+    li.className = kind === "personal" ? "personal" : "";
+    li.innerHTML = `<span class="tag"></span><span class="text"></span><time></time>`;
+    li.querySelector(".tag").textContent = `#${item.id} ${tag}`;
+    li.querySelector(".text").textContent = item.message;
+    li.querySelector("time").textContent = kind;
+    $("#events").prepend(li);
+  }
+
+  $("#connect").addEventListener("click", () => {
+    if (es) es.close();
+    const withCredentials = $("#with-credentials").checked;
+    // 다른 출처로 쿠키를 보내려면 withCredentials: true가 필요해요.
+    es = new EventSource(`${API_URL}/events`, { withCredentials });
+    window.es = es;
+    log(`new EventSource(".../events", { withCredentials: ${withCredentials} })`);
+    es.onopen = () => {
+      showState();
+      log("onopen");
+    };
+    es.onerror = () => {
+      showState();
+      log(`onerror → readyState ${es.readyState}`);
+    };
+    // 종류마다 이벤트 이름이 달라서, 이름별로 리스너를 붙여요.
+    es.addEventListener("notice", (event) => render("notice", event));
+    es.addEventListener("personal", (event) => render("personal", event));
+  });
+
+  $("#disconnect").addEventListener("click", () => {
+    if (!es) return;
+    es.close();
+    showState();
+    log("close()");
+  });
+
+  // 3. 관리자: 대상을 골라 보내요.
+  $("#send-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const [scope, id] = $("#target").value.split(":");
+    const target = scope === "all" ? { scope } : scope === "class" ? { scope, classId: id } : { scope, studentId: id };
+    const message = $("#message").value.trim();
+    if (!message) return;
+    await fetch(`${API_URL}/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target, message }),
+    });
+    $("#message").value = "";
+  });
+
+  // 시연 도구
+  $("#stats").addEventListener("click", async () => {
+    const res = await fetch(`${API_URL}/dev/stats`);
+    log(`서버 색인: ${JSON.stringify(await res.json())}`);
+  });
+  $("#cors-credentials").addEventListener("change", async (event) => {
+    await fetch(`${API_URL}/dev/cors-credentials`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ on: event.target.checked }),
+    });
+    log(`[시연] 서버 CORS credentials 허용 ${event.target.checked ? "켬" : "끔"}`);
+  });
+</script>
+</body>
+</html>

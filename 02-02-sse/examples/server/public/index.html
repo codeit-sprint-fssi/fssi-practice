@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>SSE 강의 예제</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <h1>SSE 강의 예제</h1>
+  <div class="card">
+    <p class="muted">켜 둔 서버에 맞는 페이지를 여세요. 이 페이지는 아무 연결도 열지 않아서, 개발자 도구 Console에서 직접 연습하기 좋아요.</p>
+    <ul>
+      <li><a href="/clock.html">[1] 1초마다 시각 보내기</a> — <code>npm run clock</code></li>
+      <li><a href="/notices.html">[3] 실시간 공지 (관리자 + 수강생)</a> — <code>npm run notice</code></li>
+      <li><a href="/reconnect.html">[5] 끊김과 재접속</a> — <code>npm run reconnect</code> 또는 <code>npm run reconnect:no-resume</code></li>
+      <li><a href="/heartbeat.html">[5] 하트비트와 끊김 감지</a> — <code>npm run heartbeat</code></li>
+      <li><a href="http://localhost:4100/channels.html">[7] 채널과 사용자별 알림 (쿠키 인증)</a> — <code>npm run channels</code> (이 페이지만 4100번 포트에서 열려요)</li>
+      <li><a href="/clock.html">[9] 압축 미들웨어와 버퍼링</a> — <code>npm run buffering</code> 또는 <code>npm run buffering:fixed</code></li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
