@@ -1,0 +1,29 @@
+{
+  "name": "db-performance-practice-2",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "prisma generate",
+    "db:setup": "tsx prisma/reset.ts && prisma migrate deploy && prisma db seed",
+    "dev": "tsx watch src/index.ts --db-latency=2",
+    "start": "tsx src/index.ts",
+    "check": "tsx scripts/check.ts",
+    "psql": "docker compose -f ../../../docker-compose.yml exec postgres psql -U bootcamp -d bootcamp_p2",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

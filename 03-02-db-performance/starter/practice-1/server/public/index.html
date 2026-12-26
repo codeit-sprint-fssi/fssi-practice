@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>느린 API 세 개 · 실습 1</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>부트캠프 앱 · 느린 API 세 개</h1>
+    <p>데이터베이스 성능 최적화 실습 1 · 실행 계획을 보고 느린 쿼리 고치기</p>
+  </header>
+  <main>
+    <p class="muted">
+      버튼을 누르면 API를 5번 호출하고, 서버가 응답 헤더로 알려 준 데이터베이스 시간(X-DB-Time)의 중앙값을 보여 줘요.
+      처음 한 번은 느릴 수 있어서 여러 번 재요. 실행 계획은 터미널에서 <code>npm run explain -- 이름</code>으로 봐요.
+    </p>
+
+    <div class="card" data-api="recent">
+      <h2>1. 과제별 최근 제출 20개 <span class="muted">npm run explain -- recent</span></h2>
+      <div class="row">
+        <label>과제 id <input class="param" value="123" style="width: 90px" /></label>
+        <button class="run">5번 재기</button>
+        <code class="url muted"></code>
+      </div>
+      <div class="metrics three">
+        <div class="metric"><div class="label">DB 시간 (중앙값)</div><div class="value db">-</div></div>
+        <div class="metric"><div class="label">요청당 쿼리 수</div><div class="value count">-</div></div>
+        <div class="metric"><div class="label">받은 행 수</div><div class="value rows">-</div></div>
+      </div>
+      <pre class="sql result"></pre>
+    </div>
+
+    <div class="card" data-api="queue">
+      <h2>2. 채점 대기열 (채점 전 제출, 오래 기다린 순 50개) <span class="muted">npm run explain -- queue</span></h2>
+      <div class="row">
+        <button class="run">5번 재기</button>
+        <code class="url muted"></code>
+      </div>
+      <div class="metrics three">
+        <div class="metric"><div class="label">DB 시간 (중앙값)</div><div class="value db">-</div></div>
+        <div class="metric"><div class="label">요청당 쿼리 수</div><div class="value count">-</div></div>
+        <div class="metric"><div class="label">받은 행 수</div><div class="value rows">-</div></div>
+      </div>
+      <pre class="sql result"></pre>
+    </div>
+
+    <div class="card" data-api="email">
+      <h2>3. 이메일로 수강생 찾기 (대소문자 구분 없이) <span class="muted">npm run explain -- email</span></h2>
+      <div class="row">
+        <label>이메일 <input class="param" value="  Student18765@Example.COM " style="width: 260px" /></label>
+        <button class="run">5번 재기</button>
+        <code class="url muted"></code>
+      </div>
+      <div class="metrics three">
+        <div class="metric"><div class="label">DB 시간 (중앙값)</div><div class="value db">-</div></div>
+        <div class="metric"><div class="label">요청당 쿼리 수</div><div class="value count">-</div></div>
+        <div class="metric"><div class="label">받은 행 수</div><div class="value rows">-</div></div>
+      </div>
+      <pre class="sql result"></pre>
+    </div>
+  </main>
+
+  <script>
+    const urlOf = {
+      recent: (p) => `/api/assignments/${encodeURIComponent(p)}/submissions/recent`,
+      queue: () => "/api/grading-queue",
+      email: (p) => `/api/students/by-email?email=${encodeURIComponent(p)}`,
+    };
+    const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+
+    for (const card of document.querySelectorAll(".card[data-api]")) {
+      const api = card.dataset.api;
+      const $ = (sel) => card.querySelector(sel);
+      $(".run").addEventListener("click", async () => {
+        const url = urlOf[api]($(".param")?.value ?? "");
+        $(".url").textContent = `GET ${url}`;
+        $(".run").disabled = true;
+        const times = [];
+        let count = "-", body = null, status = 0;
+        try {
+          for (let i = 0; i < 5; i++) {
+            const res = await fetch(url);
+            status = res.status;
+            times.push(Number(res.headers.get("X-DB-Time")));
+            count = res.headers.get("X-Query-Count");
+            body = await res.json();
+          }
+          const ms = median(times);
+          $(".db").innerHTML = `${ms.toFixed(1)}ms <span class="badge ${ms < 5 ? "fast" : "slow"}">${ms < 5 ? "빠름" : "느림"}</span>`;
+          $(".count").textContent = `${count}번`;
+          $(".rows").textContent = status === 200 ? (Array.isArray(body) ? `${body.length}행` : "1행") : `${status}`;
+          $(".result").textContent = JSON.stringify(Array.isArray(body) ? body.slice(0, 3) : body, null, 1) + (Array.isArray(body) && body.length > 3 ? "\n…" : "");
+        } catch (err) {
+          $(".result").textContent = `요청에 실패했어요: ${err.message}`;
+        } finally {
+          $(".run").disabled = false;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

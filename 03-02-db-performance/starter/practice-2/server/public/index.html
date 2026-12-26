@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>반 대시보드 · 실습 2</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>부트캠프 반 대시보드</h1>
+    <p>데이터베이스 성능 최적화 실습 2 · 반 대시보드의 N+1 고치기 (캐시 없음)</p>
+  </header>
+  <main>
+    <div class="card">
+      <h2>🛠 개발 도구</h2>
+      <div class="metrics">
+        <div class="metric"><div class="label">요청당 쿼리 수 (X-Query-Count)</div><div class="value" id="m-count">-</div></div>
+        <div class="metric"><div class="label">DB 시간 (X-DB-Time)</div><div class="value" id="m-db">-</div></div>
+        <div class="metric"><div class="label">전체 응답 시간 (X-Total-Time)</div><div class="value" id="m-total">-</div></div>
+        <div class="metric"><div class="label">쿼리마다 더하는 지연</div><div class="value" id="m-latency">-</div></div>
+      </div>
+      <p class="muted" style="margin: 12px 0 6px">요청 기록 (SQL은 서버 터미널의 쿼리 로그에서 봐요)</p>
+      <ol class="log" id="log"></ol>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label for="slug">반</label>
+        <select id="slug">
+          <option value="frontend-1">프론트엔드 1반 (frontend-1)</option>
+          <option value="backend-1">백엔드 1반 (backend-1)</option>
+          <option value="ai-30">AI 30반 (ai-30)</option>
+        </select>
+        <button id="load">대시보드 불러오기</button>
+        <span class="muted">수강생 <b id="count">-</b>명 · 계산한 시각 <b id="generated">-</b></span>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>과제별 제출 현황</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>과제</th><th>제출 수</th><th>평균 점수</th></tr></thead>
+          <tbody id="assignments"></tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h2>수강생별 제출 현황</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>이름</th><th>제출 수</th><th>마지막 제출</th></tr></thead>
+          <tbody id="students"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const now = () => new Date().toLocaleTimeString("ko-KR");
+    const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-");
+
+    function log(text, isError = false) {
+      const li = document.createElement("li");
+      li.textContent = `${now()}  ${text}`;
+      if (isError) li.className = "error";
+      $("log").prepend(li);
+    }
+
+    async function loadDashboard() {
+      $("load").disabled = true;
+      const path = `/api/classes/${$("slug").value}/dashboard`;
+      try {
+        const res = await fetch(path);
+        const d = await res.json();
+        const count = res.headers.get("X-Query-Count");
+        const db = Number(res.headers.get("X-DB-Time"));
+        const total = Number(res.headers.get("X-Total-Time"));
+        $("m-count").textContent = `${count}번`;
+        $("m-db").textContent = `${Math.round(db)}ms`;
+        $("m-total").textContent = `${Math.round(total)}ms`;
+        log(`GET ${path} → ${res.status} · 쿼리 ${count}번 · DB ${Math.round(db)}ms · 전체 ${Math.round(total)}ms`, !res.ok);
+        if (!res.ok) return;
+        $("count").textContent = d.studentCount;
+        $("generated").textContent = new Date(d.generatedAt).toLocaleTimeString("ko-KR");
+        $("assignments").innerHTML = d.assignments
+          .map((a) => `<tr><td>${a.title}</td><td>${a.submittedCount}</td><td>${a.averageScore ?? "-"}</td></tr>`)
+          .join("");
+        $("students").innerHTML = d.students
+          .map((s) => `<tr><td>${s.name}</td><td>${s.submissionCount}</td><td>${fmtDate(s.lastSubmittedAt)}</td></tr>`)
+          .join("");
+      } catch (err) {
+        log(`GET ${path} → 실패: ${err.message}`, true);
+      } finally {
+        $("load").disabled = false;
+      }
+    }
+
+    fetch("/dev/config")
+      .then((r) => r.json())
+      .then((c) => ($("m-latency").textContent = c.dbLatencyMs > 0 ? `${c.dbLatencyMs}ms` : "없음"))
+      .catch(() => ($("m-latency").textContent = "서버 꺼짐"));
+    $("load").addEventListener("click", loadDashboard);
+    $("slug").addEventListener("change", loadDashboard);
+  </script>
+</body>
+</html>
