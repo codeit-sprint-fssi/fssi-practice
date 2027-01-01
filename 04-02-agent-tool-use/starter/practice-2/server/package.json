@@ -1,0 +1,31 @@
+{
+  "name": "agent-tool-use-practice-2",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "prisma generate",
+    "db:setup": "tsx prisma/reset.ts && prisma migrate deploy && prisma db seed",
+    "dev": "tsx watch src/server.ts",
+    "check": "tsx scripts/check.ts",
+    "check:live": "tsx scripts/check.ts --live",
+    "psql": "docker compose -f ../../../docker-compose.yml exec postgres psql -U bootcamp -d bootcamp_a2",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3"
+  }
+}

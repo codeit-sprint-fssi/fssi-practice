@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>운영 도우미</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="chat">
+      <header>
+        <h1>운영 도우미</h1>
+        <span id="model"></span>
+        <button id="new">새 대화</button>
+      </header>
+      <ol id="messages"></ol>
+      <div id="approval" hidden>
+        <p><strong>알림을 보낼까요?</strong></p>
+        <div id="approval-body"></div>
+        <button id="approve">보내기</button>
+        <button id="reject">보내지 않기</button>
+      </div>
+      <form id="form">
+        <input id="input" autocomplete="off" placeholder="예: 프론트엔드 1반에서 이번 주 과제를 안 낸 수강생이 누구야?" />
+        <button>보내기</button>
+      </form>
+    </main>
+
+    <aside id="dev">
+      <h2>개발 패널</h2>
+      <p id="usage">토큰 0 → 0</p>
+      <label>
+        실패하게 만들 도구
+        <select id="failing">
+          <option value="">없음</option>
+          <option>find_classes</option>
+          <option>list_assignments</option>
+          <option>get_submission_status</option>
+          <option>send_notification</option>
+        </select>
+      </label>
+      <details>
+        <summary>system과 tools (대화마다 고정)</summary>
+        <pre id="setup"></pre>
+      </details>
+      <h3>이번 질문의 흐름</h3>
+      <ol id="trace"></ol>
+      <details>
+        <summary>보낸 알림 (최근 20개)</summary>
+        <ul id="notifications"></ul>
+      </details>
+    </aside>
+    <script src="app.js"></script>
+  </body>
+</html>

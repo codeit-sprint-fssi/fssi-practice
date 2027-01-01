@@ -4,5 +4,6 @@ node_modules/
 next-env.d.ts
 .DS_Store
 .env*
+!.env.example
 # Prisma가 npm install 때 만드는 클라이언트 코드
 **/src/generated/

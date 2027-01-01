@@ -1,0 +1,122 @@
+// 부트캠프 앱 시드 데이터 (운영 도우미용 작은 데이터)
+// 실행: npm run db:setup (마이그레이션 + 시드) 또는 npx prisma db seed (시드만)
+//
+// 운영 매니저 2명, 반 6개, 수강생 72명, 과제 36개를 만들어요.
+// 과제 마감일은 시드를 실행한 날을 기준으로 정해요. 반마다 지난 4주, 이번 주, 다음 주 과제가 하나씩 있어요.
+// 그래서 며칠 뒤에 실습하면 "이번 주 과제"가 달라질 수 있어요. 그때는 npm run db:setup을 다시 실행하세요.
+// 매번 같은 데이터가 만들어지도록 무작위 값 대신 순서로 계산한 값을 써요.
+import pg from "pg";
+import { DATABASE_URL } from "../prisma.config.js";
+
+const MANAGERS = ["김운영", "이매니저"];
+
+// [slug, 이름, 매니저 번호(1부터), 과제 묶음, 마감 요일(0=월요일)]
+const CLASSES: [string, string, number, keyof typeof TITLES, number][] = [
+  ["frontend-1", "프론트엔드 1반", 1, "frontend", 4],
+  ["frontend-1-weekend", "프론트엔드 1반(주말)", 1, "frontend", 6],
+  ["frontend-2", "프론트엔드 2반", 1, "frontend", 4],
+  ["backend-1", "백엔드 1반", 2, "backend", 4],
+  ["backend-2", "백엔드 2반", 2, "backend", 4],
+  ["ai-1", "AI 1반", 2, "ai", 4],
+];
+
+// 지난 4주 → 이번 주 → 다음 주 순서예요.
+const TITLES = {
+  frontend: ["HTML·CSS 레이아웃", "JavaScript 기초", "DOM과 이벤트", "비동기와 fetch", "React 컴포넌트", "React 상태 관리"],
+  backend: ["Node.js 기초", "Express 라우팅", "REST API 설계", "PostgreSQL 기초", "Prisma ORM", "인증과 세션"],
+  ai: ["Python 기초", "NumPy 배열", "pandas 데이터프레임", "데이터 시각화", "회귀 모델", "분류 모델"],
+};
+const THIS_WEEK = 4; // TITLES에서 이번 주 과제의 위치
+
+const STUDENTS_PER_CLASS = 12;
+const SURNAMES = ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오"];
+const GIVEN = ["지우", "서준", "하은", "예준", "수아", "시우", "지호", "하린", "주원", "지민", "유나", "건우", "채원", "현우", "소율", "우진", "다은", "선우", "예린", "연우", "윤서", "정우", "가은", "승현", "나연", "준서", "아린", "태윤", "서윤", "민재", "지유", "은호", "수빈", "이준", "예나", "도현"];
+// [02-02: Server-Sent Events와 실시간 패턴] 실습의 예시 수강생을 각 반의 첫 수강생으로 둬요.
+const FIXED_NAMES: Record<string, string[]> = {
+  "frontend-1": ["김하늘", "이도윤"],
+  "backend-1": ["박서연", "최민준"],
+};
+// 프론트엔드 1반에서 이번 주 과제를 내지 않은 수강생 (반 안의 순서, 0부터)
+const FRONTEND1_MISSING = [2, 5, 9];
+
+// 한국 시간(UTC+9) 기준으로 이번 주 월요일 0시를 구해요.
+const KST = 9 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const now = Date.now();
+const kstNow = new Date(now + KST);
+const daysSinceMonday = (kstNow.getUTCDay() + 6) % 7;
+const mondayKst = Date.UTC(kstNow.getUTCFullYear(), kstNow.getUTCMonth(), kstNow.getUTCDate()) - daysSinceMonday * DAY;
+// 한국 시간 기준 날짜와 시각을 실제 시각(UTC)으로 바꿔요.
+const kstToDate = (kstMs: number) => new Date(kstMs - KST);
+
+const client = new pg.Client({ connectionString: DATABASE_URL });
+await client.connect();
+
+try {
+  await client.query("BEGIN");
+  await client.query("TRUNCATE notifications, submissions, assignments, students, classes, managers RESTART IDENTITY CASCADE");
+
+  for (const name of MANAGERS) await client.query("INSERT INTO managers (name) VALUES ($1)", [name]);
+
+  let studentNo = 0;
+  let submissionCount = 0;
+  for (const [classIndex, [slug, className, managerId, track, dueWeekday]] of CLASSES.entries()) {
+    const classId = classIndex + 1;
+    await client.query("INSERT INTO classes (slug, name, manager_id) VALUES ($1, $2, $3)", [slug, className, managerId]);
+
+    const studentIds: number[] = [];
+    for (let i = 0; i < STUDENTS_PER_CLASS; i++) {
+      const fixed = FIXED_NAMES[slug]?.[i];
+      const name = fixed ?? SURNAMES[(studentNo * 5) % SURNAMES.length] + GIVEN[(studentNo * 7) % GIVEN.length];
+      studentNo++;
+      const { rows } = await client.query("INSERT INTO students (name, email, class_id) VALUES ($1, $2, $3) RETURNING id", [
+        name,
+        `student${studentNo}@example.com`,
+        classId,
+      ]);
+      studentIds.push(rows[0].id);
+    }
+
+    for (const [k, title] of TITLES[track].entries()) {
+      const weekOffset = k - THIS_WEEK; // -4 ~ +1
+      const dueKst = mondayKst + weekOffset * 7 * DAY + dueWeekday * DAY + (23 * 60 + 59) * 60 * 1000; // 마감 요일 23:59
+      const dueAt = kstToDate(dueKst);
+      const { rows } = await client.query("INSERT INTO assignments (title, due_at, class_id) VALUES ($1, $2, $3) RETURNING id", [
+        title,
+        dueAt,
+        classId,
+      ]);
+      const assignmentId = rows[0].id;
+
+      for (const [i, studentId] of studentIds.entries()) {
+        let submitted: boolean;
+        if (weekOffset < 0) submitted = (i * 7 + k * 3 + classId) % 11 !== 0; // 지난 과제: 가끔 빠짐
+        else if (weekOffset === 0) submitted = slug === "frontend-1" ? !FRONTEND1_MISSING.includes(i) : (i + classId) % 4 !== 0;
+        else submitted = i < 2; // 다음 주 과제: 두 명만 미리 냄
+        if (!submitted) continue;
+
+        // 마감 0~2일 전에 냈다고 해요. 아직 오지 않은 시각이면 한 시간 전으로 당겨요.
+        const submittedAt = new Date(Math.min(dueAt.getTime() - ((i % 3) * DAY + (i % 5) * 60 * 60 * 1000), now - 60 * 60 * 1000));
+        const score = weekOffset < 0 ? 60 + ((i * 13 + k * 7 + classId * 3) % 41) : null; // 이번 주와 다음 주 과제는 채점 전
+        await client.query("INSERT INTO submissions (assignment_id, student_id, score, submitted_at) VALUES ($1, $2, $3, $4)", [
+          assignmentId,
+          studentId,
+          score,
+          submittedAt,
+        ]);
+        submissionCount++;
+      }
+    }
+  }
+  await client.query("COMMIT");
+
+  const monday = new Date(mondayKst).toISOString().slice(0, 10);
+  console.log(
+    `시드 완료: 매니저 ${MANAGERS.length}명, 반 ${CLASSES.length}개, 수강생 ${studentNo}명, 과제 ${CLASSES.length * 6}개, 제출 ${submissionCount}건 (이번 주 월요일 ${monday})`,
+  );
+} catch (e) {
+  await client.query("ROLLBACK");
+  throw e;
+} finally {
+  await client.end();
+}
