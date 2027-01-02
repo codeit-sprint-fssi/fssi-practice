@@ -1,0 +1,26 @@
+* { box-sizing: border-box; }
+body { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 480px; height: 100vh; font-family: system-ui, sans-serif; font-size: 15px; }
+#chat { display: flex; flex-direction: column; padding: 16px 24px; min-height: 0; }
+header { display: flex; align-items: center; gap: 12px; }
+header h1 { font-size: 20px; margin: 0; }
+#model { color: #666; font-size: 13px; flex: 1; }
+#messages { flex: 1; overflow-y: auto; list-style: none; padding: 0; margin: 12px 0; }
+#messages li { margin: 8px 0; padding: 10px 14px; border-radius: 10px; max-width: 80%; white-space: pre-wrap; line-height: 1.5; }
+#messages .user { background: #e8f0fe; margin-left: auto; }
+#messages .assistant { background: #f3f3f3; }
+#messages .system { background: #fff4e5; color: #8a4b00; max-width: 100%; }
+#messages .thinking { color: #888; background: none; }
+#approval { border: 2px solid #f0a000; border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fffaf0; }
+#approval-body { white-space: pre-wrap; margin-bottom: 8px; }
+#form { display: flex; gap: 8px; }
+#input { flex: 1; padding: 10px; font-size: 15px; }
+button { padding: 8px 14px; font-size: 14px; cursor: pointer; }
+#dev { border-left: 1px solid #ddd; background: #fafafa; padding: 16px; overflow-y: auto; font-size: 13px; }
+#dev h2 { font-size: 16px; margin: 0 0 8px; }
+#dev h3 { font-size: 14px; margin: 16px 0 4px; }
+#trace { padding-left: 20px; }
+#trace li { margin-bottom: 8px; }
+#trace .error { color: #c00; }
+pre { white-space: pre-wrap; word-break: break-all; background: #fff; border: 1px solid #eee; padding: 6px; max-height: 320px; overflow: auto; font-size: 12px; }
+.cite { display: inline-block; margin: 0 2px; padding: 0 6px; border-radius: 8px; background: #dfe9ff; color: #1a47a8; font-size: 12px; cursor: help; }
+a { color: #1a47a8; font-size: 14px; }

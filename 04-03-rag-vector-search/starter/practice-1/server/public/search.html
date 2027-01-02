@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>검색 도구</title>
+    <link rel="stylesheet" href="search.css" />
+  </head>
+  <body>
+    <header>
+      <h1>검색 도구</h1>
+      <span id="stats"></span>
+      <a id="chat-link" href="/">운영 도우미</a>
+    </header>
+
+    <form id="form">
+      <input id="q" autocomplete="off" placeholder="예: 수업에 세 번 못 나가면 어떻게 돼요?" />
+      <label id="track-label">
+        트랙
+        <select id="track">
+          <option value="">전체</option>
+          <option value="frontend">frontend</option>
+          <option value="backend">backend</option>
+          <option value="ai">ai</option>
+        </select>
+      </label>
+      <button>검색</button>
+    </form>
+    <section id="results"></section>
+
+    <h2>평가용 질문 세트 (30개, 상위 5개 안에 정답이 있으면 적중)</h2>
+    <div id="eval-buttons"></div>
+    <p id="eval-summary"></p>
+    <table id="eval-table"></table>
+
+    <script src="search.js"></script>
+  </body>
+</html>

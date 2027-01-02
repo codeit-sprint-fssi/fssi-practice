@@ -7,3 +7,6 @@ next-env.d.ts
 !.env.example
 # Prisma가 npm install 때 만드는 클라이언트 코드
 **/src/generated/
+# 04-03: 내려받은 임베딩 모델과 임베딩 캐시
+.models/
+.cache/

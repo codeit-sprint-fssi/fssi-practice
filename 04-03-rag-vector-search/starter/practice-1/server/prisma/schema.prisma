@@ -1,0 +1,41 @@
+// 실습 1 데이터베이스 스키마: 운영 문서(Document)와 문서 조각(DocumentChunk)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// 운영 문서 하나예요. 훈련운영규정, FAQ는 문서 1개씩, 공지는 공지 하나가 문서 1개예요.
+model Document {
+  id          Int             @id @default(autoincrement())
+  slug        String          @unique // 예: rules, faq, N30
+  title       String
+  kind        String // rule(규정) | faq | notice(공지)
+  audience    String // 대상. 예: 전체, 프론트엔드 2반
+  track       String? // 특정 트랙에만 해당하면 frontend | backend | ai
+  publishedOn DateTime        @map("published_on") @db.Date // 시행일, 수정일, 게시일
+  content     String // 원문 전체
+  contentHash String          @map("content_hash") // 내용이 바뀌었는지 비교하는 값 ([5])
+  chunks      DocumentChunk[]
+
+  @@map("documents")
+}
+
+// 문서를 나눈 조각(청크)과 그 임베딩이에요.
+model DocumentChunk {
+  id         Int                          @id @default(autoincrement())
+  documentId Int                          @map("document_id")
+  document   Document                     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex Int                          @map("chunk_index") // 문서 안에서 몇 번째 조각인지
+  refs       String[] // 이 조각이 담은 구역. 예: {"규정 제9조"}
+  content    String
+  // Prisma에는 벡터 타입이 없어서 Unsupported로 적어요. 저장과 검색은 SQL로 직접 해요. ([3])
+  embedding  Unsupported("vector(1024)")?
+
+  @@unique([documentId, chunkIndex])
+  @@map("document_chunks")
+}
