@@ -58,7 +58,6 @@ export const toolDefinitions: Anthropic.Tool[] = Object.entries(TOOLS).map(([nam
 // 개발 패널에서 켜는 "도구 실패" 스위치예요. 켜 두면 그 도구가 매번 일시적인 오류를 내요. ([6])
 export const devFlags: { failingTool: string | null } = { failingTool: null };
 
-// 도구 하나를 실행하고 tool_result 블록을 만들어요. 실패해도 예외를 던지지 않고 is_error로 알려요.
 // 도구 하나를 실행하고 tool_result 블록을 만들어요.
 //
 // TODO 3: 지금은 입력을 검사하지 않고, 오류가 나면 예외가 그대로 던져져서 서버가 500으로 멈춰요.

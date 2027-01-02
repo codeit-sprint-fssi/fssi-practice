@@ -54,7 +54,7 @@ const samples = await prisma.$queryRaw<{ content: string; embedding: string }[]>
   SELECT content, embedding::text AS embedding FROM document_chunks WHERE embedding IS NOT NULL ORDER BY id LIMIT 3 OFFSET 40`;
 if (samples.length) {
   const fresh = await embed(samples.map((s) => s.content));
-  // 여러 글을 한 번에 임베딩하면 길이를 맞추느라 숫자가 아주 조금 달라져요. 그래서 "자기 content와 가장 가깝고 0.95 이상"인지 봐요.
+  // 같은 글도 실행 환경에 따라 숫자가 아주 조금 달라질 수 있어요. 그래서 "자기 content와 가장 가깝고 0.95 이상"인지 봐요.
   const same = samples.every((s, i) => {
     const sims = fresh.map((f) => cosineSimilarity(parseVector(s.embedding), f));
     return sims[i] > 0.95 && sims.every((x, j) => j === i || x < sims[i]);

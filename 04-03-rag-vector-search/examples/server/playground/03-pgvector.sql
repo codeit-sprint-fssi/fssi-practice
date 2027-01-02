@@ -1,6 +1,6 @@
 -- ⌨️ [3] 함께 실습 ②: pgvector 둘러보기
 -- npm run psql로 접속한 뒤, 단계마다 한 덩어리씩 복사해서 붙여 넣으세요.
--- (npm run db:seed와 npm run ingest를 먼저 실행해 document_chunks에 청크가 있어야 해요.)
+-- (npm run db:setup과 npm run ingest를 먼저 실행해 document_chunks에 청크가 있어야 해요.)
 
 -- 1. 설치된 확장 확인: vector(pgvector)와 pg_trgm이 보여야 해요.
 \dx
