@@ -14,7 +14,7 @@
 | | [04-02: AI Agent와 Tool Use] | [`04-02-agent-tool-use/`](04-02-agent-tool-use/) |
 | | [04-03: RAG와 벡터 검색] | [`04-03-rag-vector-search/`](04-03-rag-vector-search/) |
 | | [04-04: Agent 안전성과 성능 최적화] | [`04-04-agent-safety-performance/`](04-04-agent-safety-performance/) |
-| | [04-05: AI 서비스 통합] | 준비 중 |
+| | [04-05: AI 서비스 통합] | [`04-05-ai-service-integration/`](04-05-ai-service-integration/) |
 | 테스트 및 CI | [05-01: 테스트 전략 설계], [05-02: E2E 테스트와 CI 연동] | 준비 중 |
 | 모니터링 및 에러 트래킹 | [06-01: 구조화된 로깅과 에러 트래킹], [06-02: 메트릭과 운영 대시보드] | 준비 중 |
 

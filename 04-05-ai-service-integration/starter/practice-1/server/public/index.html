@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>운영 도우미</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="chat">
+      <header>
+        <h1>운영 도우미</h1>
+        <span id="model"></span>
+        <button id="new">새 대화</button>
+      </header>
+      <ol id="messages"></ol>
+      <div id="approval" hidden>
+        <p><strong>알림을 보낼까요?</strong></p>
+        <div id="approval-body"></div>
+        <button id="approve">보내기</button>
+        <button id="reject">보내지 않기</button>
+      </div>
+      <form id="form">
+        <input id="input" autocomplete="off" placeholder="예: 프론트엔드 2반 이번 주 과제 안 낸 사람 알려 줘." />
+        <button>보내기</button>
+        <button type="button" id="stop" hidden>■ 중지</button>
+      </form>
+      <p id="timing"></p>
+    </main>
+
+    <aside id="dev">
+      <h2>개발 패널</h2>
+      <fieldset>
+        <legend>스트리밍 확인용 스위치</legend>
+        <label><input type="checkbox" id="slow-text" /> 느린 응답 흉내 (글자 조각마다 0.15초 늦게)</label>
+        <label><input type="checkbox" id="fail-model" /> 모델 오류 흉내 (답을 쓰는 도중에 API 오류)</label>
+      </fieldset>
+      <h3>토큰과 요금</h3>
+      <table id="usage">
+        <thead><tr><th></th><th>입력</th><th>캐시 저장</th><th>캐시 읽기</th><th>출력</th><th>요금</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="turn-summary"></p>
+      <label>
+        실패하게 만들 도구
+        <select id="failing">
+          <option value="">없음</option>
+          <option>find_classes</option>
+          <option>list_assignments</option>
+          <option>get_submission_status</option>
+          <option>get_student_contacts</option>
+          <option>get_submission_comments</option>
+          <option>search_documents</option>
+          <option>send_notification</option>
+        </select>
+      </label>
+      <details>
+        <summary>system과 tools (대화마다 고정)</summary>
+        <pre id="setup"></pre>
+      </details>
+      <h3>이번 질문의 흐름</h3>
+      <ol id="trace"></ol>
+      <details>
+        <summary>보낸 알림 (최근 20개)</summary>
+        <ul id="notifications"></ul>
+      </details>
+    </aside>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "bootcamp-ops": {
+      "command": "npx",
+      "args": ["tsx", "playground/03-mcp-server.ts"]
+    }
+  }
+}

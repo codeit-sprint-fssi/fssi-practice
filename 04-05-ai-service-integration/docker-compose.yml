@@ -1,0 +1,38 @@
+# 04-05 AI 서비스 통합 실습 환경
+# [04-04: Agent 안전성과 성능 최적화]와 같은 파일이에요. (Redis + PostgreSQL 18.7 + pgvector, 같은 컨테이너와 볼륨)
+# 이 단원은 PostgreSQL만 써요. Redis는 앞 단원과 같은 컨테이너 구성을 지키려고 그대로 둬요.
+#   docker compose up -d     # 켜기 (백그라운드). 앞 단원에서 켜 둔 컨테이너가 있으면 그대로 써요.
+#   docker compose ps        # 상태 보기
+#   docker compose stop      # 끄기 (데이터는 남아요)
+#   docker compose down -v   # 지우기 (데이터까지 모두 지워요)
+name: fssi-bootcamp
+
+services:
+  redis:
+    image: redis:8.12
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18 # PostgreSQL 18.7 + pgvector 1.0.0
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: bootcamp
+      POSTGRES_PASSWORD: bootcamp
+      POSTGRES_DB: bootcamp
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bootcamp", "-d", "bootcamp"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:
