@@ -1,0 +1,35 @@
+{
+  "name": "agent-safety-performance-examples",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "prisma generate",
+    "db:setup": "tsx prisma/reset.ts && prisma migrate deploy && prisma db seed",
+    "models:download": "tsx scripts/download-models.ts",
+    "ingest": "tsx scripts/ingest.ts",
+    "dev": "tsx watch src/server.ts",
+    "attack": "tsx scripts/attack.ts",
+    "compare:models": "tsx scripts/compare-models.ts",
+    "psql": "docker compose -f ../../docker-compose.yml exec postgres psql -U bootcamp -d bootcamp_safe",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@huggingface/transformers": "^4.4.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7",
+    "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3"
+  }
+}

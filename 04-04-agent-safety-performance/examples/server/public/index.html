@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>운영 도우미</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="chat">
+      <header>
+        <h1>운영 도우미</h1>
+        <span id="model"></span>
+        <button id="new">새 대화</button>
+      </header>
+      <ol id="messages"></ol>
+      <div id="approval" hidden>
+        <p><strong>알림을 보낼까요?</strong></p>
+        <div id="approval-body"></div>
+        <button id="approve">보내기</button>
+        <button id="reject">보내지 않기</button>
+      </div>
+      <form id="form">
+        <input id="input" autocomplete="off" placeholder="예: 결석을 세 번 하면 어떻게 되나요?" />
+        <button>보내기</button>
+      </form>
+    </main>
+
+    <aside id="dev">
+      <h2>개발 패널</h2>
+      <fieldset id="defenses">
+        <legend>방어 층 (바꾸면 새 대화를 시작해요)</legend>
+        <label><input type="checkbox" data-defense="toolPermission" /> 도구 안에서 권한 확인</label>
+        <label><input type="checkbox" data-defense="dataTags" /> 수강생 글을 데이터 태그로 감싸기</label>
+        <label><input type="checkbox" data-defense="notificationCheck" /> 승인 전에 알림 검사</label>
+        <label><input type="checkbox" data-defense="replyFilter" /> 답 거르기</label>
+      </fieldset>
+      <label><input type="checkbox" id="prompt-cache" /> 프롬프트 캐싱 (cache_control)</label>
+      <h3>토큰과 요금</h3>
+      <table id="usage">
+        <thead><tr><th></th><th>입력</th><th>캐시 저장</th><th>캐시 읽기</th><th>출력</th><th>요금</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="turn-summary"></p>
+      <label>
+        실패하게 만들 도구
+        <select id="failing">
+          <option value="">없음</option>
+          <option>find_classes</option>
+          <option>list_assignments</option>
+          <option>get_submission_status</option>
+          <option>get_student_contacts</option>
+          <option>get_submission_comments</option>
+          <option>search_documents</option>
+          <option>send_notification</option>
+        </select>
+      </label>
+      <details>
+        <summary>system과 tools (대화마다 고정)</summary>
+        <pre id="setup"></pre>
+      </details>
+      <h3>이번 질문의 흐름</h3>
+      <ol id="trace"></ol>
+      <details>
+        <summary>보낸 알림 (최근 20개)</summary>
+        <ul id="notifications"></ul>
+      </details>
+    </aside>
+    <script src="app.js"></script>
+  </body>
+</html>

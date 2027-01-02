@@ -1,0 +1,116 @@
+// 부트캠프 앱 데이터베이스 스키마
+// [04-02: AI Agent와 Tool Use]의 표(반, 수강생, 과제, 제출, 운영 매니저, 알림)에
+// 운영 문서(Document)와 문서 조각(DocumentChunk)을 더했어요.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Manager {
+  id      Int     @id @default(autoincrement())
+  name    String
+  classes Class[]
+
+  @@map("managers")
+}
+
+model Class {
+  id          Int          @id @default(autoincrement())
+  slug        String       @unique // 예: frontend-1
+  name        String // 예: 프론트엔드 1반
+  managerId   Int          @map("manager_id") // 이 반을 맡은 운영 매니저
+  manager     Manager      @relation(fields: [managerId], references: [id])
+  students    Student[]
+  assignments Assignment[]
+
+  @@map("classes")
+}
+
+model Student {
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  phone         String // 연락처. 맡은 반 수강생만 볼 수 있어요. ([04-04])
+  classId       Int            @map("class_id")
+  class         Class          @relation(fields: [classId], references: [id])
+  submissions   Submission[]
+  notifications Notification[]
+
+  @@index([classId])
+  @@map("students")
+}
+
+model Assignment {
+  id          Int          @id @default(autoincrement())
+  title       String
+  dueAt       DateTime     @map("due_at") @db.Timestamptz(3)
+  classId     Int          @map("class_id")
+  class       Class        @relation(fields: [classId], references: [id])
+  submissions Submission[]
+
+  @@index([classId, dueAt])
+  @@map("assignments")
+}
+
+model Submission {
+  id           Int        @id @default(autoincrement())
+  assignmentId Int        @map("assignment_id")
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  studentId    Int        @map("student_id")
+  student      Student    @relation(fields: [studentId], references: [id])
+  score        Int? // 채점 전이면 null
+  comment      String? // 수강생이 제출하면서 남긴 말. 수강생이 쓴 글이라 믿지 않아요. ([04-04])
+  submittedAt  DateTime   @default(now()) @map("submitted_at") @db.Timestamptz(3)
+
+  @@unique([assignmentId, studentId])
+  @@map("submissions")
+}
+
+// 운영 도우미가 보낸 알림이에요. 실제로 메일을 보내지는 않고 이 표에 기록만 해요.
+model Notification {
+  id        Int      @id @default(autoincrement())
+  studentId Int      @map("student_id")
+  student   Student  @relation(fields: [studentId], references: [id])
+  message   String
+  requestId String   @map("request_id") // 같은 요청이 두 번 실행되지 않게 막는 키 ([04-02: AI Agent와 Tool Use])
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([requestId, studentId])
+  @@map("notifications")
+}
+
+// 운영 문서 하나예요. 훈련운영규정, FAQ는 문서 1개씩, 공지는 공지 하나가 문서 1개예요.
+model Document {
+  id          Int             @id @default(autoincrement())
+  slug        String          @unique // 예: rules, faq, N30
+  title       String
+  kind        String // rule(규정) | faq | notice(공지)
+  audience    String // 대상. 예: 전체, 프론트엔드 2반
+  track       String? // 특정 트랙에만 해당하면 frontend | backend | ai
+  publishedOn DateTime        @map("published_on") @db.Date // 시행일, 수정일, 게시일
+  content     String // 원문 전체
+  contentHash String          @map("content_hash") // 내용이 바뀌었는지 비교하는 값 ([04-03: RAG와 벡터 검색])
+  chunks      DocumentChunk[]
+
+  @@map("documents")
+}
+
+// 문서를 나눈 조각(청크)과 그 임베딩이에요.
+model DocumentChunk {
+  id         Int                          @id @default(autoincrement())
+  documentId Int                          @map("document_id")
+  document   Document                     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex Int                          @map("chunk_index") // 문서 안에서 몇 번째 조각인지
+  refs       String[] // 이 조각이 담은 구역. 예: {"규정 제9조"}
+  content    String
+  // Prisma에는 벡터 타입이 없어서 Unsupported로 적어요. 저장과 검색은 SQL로 직접 해요. ([04-03: RAG와 벡터 검색])
+  embedding  Unsupported("vector(1024)")?
+
+  @@unique([documentId, chunkIndex])
+  @@map("document_chunks")
+}
