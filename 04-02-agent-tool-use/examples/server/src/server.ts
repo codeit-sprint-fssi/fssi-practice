@@ -83,4 +83,8 @@ app.use((err: Error & { status?: number }, _req: express.Request, res: express.R
   res.status(err.status && err.status < 500 ? err.status : 500).json({ error: err.message });
 });
 
-app.listen(4000, () => console.log(`운영 도우미: http://localhost:4000 (모델 ${MODEL})`));
+app.listen(4000, (error) => {
+  // Express 5는 포트를 열지 못한 오류(예: 다른 서버가 4000번을 쓰는 중)를 여기로 넘겨요. 던져서 서버를 멈춰요.
+  if (error) throw error;
+  console.log(`운영 도우미: http://localhost:4000 (모델 ${MODEL})`);
+});
